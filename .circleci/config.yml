@@ -62,7 +62,7 @@ jobs:
             tar -xzf /tmp/ipsw.tar.gz -C "$IPS_DIR"
             ls -l "$IPS_DIR"
             {
-              echo "export PATH=\"$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH\""
+              echo "export PATH=\"$PATH:$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin\""
             } >> "$BASH_ENV"
             TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
             mkdir -p "$TOOLCHAIN_DIR"
@@ -77,12 +77,13 @@ jobs:
             } >> "$BASH_ENV"
             # rustup via upstream installer (the brew rustup formula's post-install step breaks on this image)
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
-            export PATH="$HOME/.cargo/bin:$PATH"
-            RUST_CHANNEL=$(python3 -c "import pathlib, tomllib; p=pathlib.Path('../NativeMetal/rust-toolchain.toml'); print(tomllib.loads(p.read_text()).get('toolchain', {}).get('channel', 'stable') if p.is_file() else 'stable')")
+            RUSTUP="$HOME/.cargo/bin/rustup"
+            RUST_CHANNEL=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' ../NativeMetal/rust-toolchain.toml 2>/dev/null | head -n 1)
+            [ -n "$RUST_CHANNEL" ] || RUST_CHANNEL=stable
             echo "rust channel: $RUST_CHANNEL"
-            rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
-            rustup default "$RUST_CHANNEL"
-            export PATH="$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH"
+            "$RUSTUP" toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
+            "$RUSTUP" default "$RUST_CHANNEL"
+            export PATH="$PATH:$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin"
             ok=1
             for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
                      mformat mcopy ipsw unifdef zstd; do
