@@ -48,7 +48,7 @@ jobs:
           name: tools
           command: |
             brew update
-            brew install dtc llvm lld cmake mtools ninja bison pkgconf unifdef zstd openssl@3 glslang
+            brew install dtc llvm lld cmake mtools ninja bison pkgconf unifdef zstd openssl@3 glslang python@3.13
             LLVM_PREFIX=$(brew --prefix llvm)
             LLD_PREFIX=$(brew --prefix lld)
             BISON_PREFIX=$(brew --prefix bison)
@@ -64,6 +64,11 @@ jobs:
             {
               echo "export PATH=\"$PATH:$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin\""
             } >> "$BASH_ENV"
+            # real Homebrew Python (the image pyenv shims break once brew upgrades pyenv)
+            mkdir -p "$HOME/pybin"
+            ln -sf /opt/homebrew/opt/python@3.13/bin/python3.13 "$HOME/pybin/python3"
+            echo "export PATH=\"$HOME/pybin:$PATH\"" >> "$BASH_ENV"
+            "$HOME/pybin/python3" --version
             TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
             mkdir -p "$TOOLCHAIN_DIR"
             for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
@@ -98,17 +103,8 @@ jobs:
           name: package
           shell: /bin/bash -eo pipefail
           command: |
-            # brew upgraded pyenv during the tools step, which breaks its shims; restore libexec and fall back to a real python3
-            PYENV_LIBEXEC=$(ls -d /opt/homebrew/Cellar/pyenv/*/libexec 2>/dev/null | sort -V | tail -n 1 || true)
-            if [ -n "$PYENV_LIBEXEC" ]; then export PATH="$PYENV_LIBEXEC:$PATH"; fi
-            if ! python3 -c 'import tomllib' >/dev/null 2>&1; then
-              for c in /opt/homebrew/opt/python@3.*/bin/python3.[0-9]* /opt/homebrew/bin/python3.[0-9]* /usr/bin/python3; do
-                if [ -x "$c" ] && "$c" -c 'import tomllib' >/dev/null 2>&1; then
-                  mkdir -p "$HOME/pybin" && ln -sf "$c" "$HOME/pybin/python3"
-                  export PATH="$HOME/pybin:$PATH"; echo "fallback python3: $c"; break
-                fi
-              done
-            fi
+            # real Homebrew Python 3.13 (the image pyenv shims break after brew upgrades pyenv)
+            export PATH="$HOME/pybin:$PATH"
             python3 --version
             export UNIXNU_UNIQUE_CHIP_ID=00000001
             export UNIXNU_LAB_PASSWORD=password
