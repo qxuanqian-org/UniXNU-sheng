@@ -103,9 +103,10 @@ jobs:
           name: package
           shell: /bin/bash -eo pipefail
           command: |
-            # real Homebrew Python 3.13 (the image pyenv shims break after brew upgrades pyenv)
-            export PATH="$HOME/pybin:$PATH"
+            # explicit PATH (BASH_ENV is not reliable here): real Homebrew Python 3.13, ipsw, cargo, bison
+            export PATH="$HOME/pybin:$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/opt/bison/bin:$PATH"
             python3 --version
+            command -v ipsw
             export UNIXNU_UNIQUE_CHIP_ID=00000001
             export UNIXNU_LAB_PASSWORD=password
             export UNIXNU_DATA_GIB=160
