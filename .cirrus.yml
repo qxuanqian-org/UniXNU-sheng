@@ -1,0 +1,70 @@
+# Cirrus CI (free macOS Apple-silicon instances for public repositories).
+# Mirrors .github/workflows/package.yml for the macOS 27.3 profile.
+task:
+  name: package-macos-27.3
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-tahoe-xcode:latest
+  timeout_in: 360m
+  env:
+    OS_PROFILE: macos
+    PAGE_SIZE: 16k
+    RAM_TARGET: all
+    INIT_DATA: "true"
+    UNIXNU_UNIQUE_CHIP_ID: "00000001"
+    UNIXNU_LAB_PASSWORD: "password"
+    HOMEBREW_NO_AUTO_UPDATE: "1"
+  clone_script: |
+    set -euo pipefail
+    mkdir -p "$HOME/ci" && cd "$HOME/ci"
+    git clone --depth 1 --recurse-submodules --shallow-submodules "$CIRRUS_REPO_CLONE_URL" device
+    git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/UniXNU/UniXNU.git UniXNU
+    git clone --depth 1 https://github.com/UniXNU/NativeMetal.git NativeMetal
+    git clone https://github.com/UniXNU/uefi-sheng.git uefi-sheng
+    cd uefi-sheng && git checkout f8cd5789f33614fabee0901fbb512b050efbaa58
+  build_script: |
+    set -euo pipefail
+    cd "$HOME/ci/device"
+    XCODE_DEV=""
+    if [ -d "/Applications/Xcode_26.6.app/Contents/Developer" ]; then
+      XCODE_DEV="/Applications/Xcode_26.6.app/Contents/Developer"
+    else
+      LATEST_26=$(ls -d /Applications/Xcode_26.*.app 2>/dev/null | sort -V | tail -n 1 || true)
+      if [ -n "$LATEST_26" ] && [ -d "$LATEST_26/Contents/Developer" ]; then
+        XCODE_DEV="$LATEST_26/Contents/Developer"
+      elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+        XCODE_DEV="/Applications/Xcode.app/Contents/Developer"
+      fi
+    fi
+    if [ -z "$XCODE_DEV" ]; then echo "No usable Xcode installation under /Applications"; ls -d /Applications/Xcode* || true; exit 1; fi
+    export DEVELOPER_DIR="$XCODE_DEV"
+    xcodebuild -version
+    xcrun --sdk iphoneos --show-sdk-version
+    brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+    LLVM_PREFIX=$(brew --prefix llvm)
+    LLD_PREFIX=$(brew --prefix lld)
+    BISON_PREFIX=$(brew --prefix bison)
+    mkdir -p "$HOME/ci/uefi-toolchain"
+    for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+      ln -sf "$LLVM_PREFIX/bin/$name" "$HOME/ci/uefi-toolchain/$name"
+    done
+    ln -sf "$LLD_PREFIX/bin/lld-link" "$HOME/ci/uefi-toolchain/lld-link"
+    export PATH="$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH"
+    export CLANG_BIN="$HOME/ci/uefi-toolchain/"
+    export NATIVE_METAL_DIR="$HOME/ci/NativeMetal"
+    export UNIXNU_NATIVEMETAL_DIR="$HOME/ci/NativeMetal"
+    RUST_CHANNEL=stable
+    if [ -f "$HOME/ci/NativeMetal/rust-toolchain.toml" ]; then
+      PARSED=$(sed -n 's/^channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$HOME/ci/NativeMetal/rust-toolchain.toml" | head -n 1)
+      [ -n "$PARSED" ] && RUST_CHANNEL="$PARSED"
+    fi
+    rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
+    rustup default "$RUST_CHANNEL"
+    args=(--os "$OS_PROFILE" --page-size "$PAGE_SIZE" --ram "$RAM_TARGET" --gpu-backend native --unixnu ../UniXNU --uefi ../uefi-sheng)
+    if [ "$INIT_DATA" = true ]; then args+=(--init-data); fi
+    scripts/package.sh "${args[@]}"
+  images_artifacts:
+    path:
+      - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot*.img"
+      - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img"
+      - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho"
+      - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/package.manifest.json"
