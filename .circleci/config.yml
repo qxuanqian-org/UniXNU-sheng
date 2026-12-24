@@ -96,7 +96,20 @@ jobs:
 
       - run:
           name: package
+          shell: /bin/bash -eo pipefail
           command: |
+            # brew upgraded pyenv during the tools step, which breaks its shims; restore libexec and fall back to a real python3
+            PYENV_LIBEXEC=$(ls -d /opt/homebrew/Cellar/pyenv/*/libexec 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$PYENV_LIBEXEC" ]; then export PATH="$PYENV_LIBEXEC:$PATH"; fi
+            if ! python3 -c 'import tomllib' >/dev/null 2>&1; then
+              for c in /opt/homebrew/opt/python@3.*/bin/python3.[0-9]* /opt/homebrew/bin/python3.[0-9]* /usr/bin/python3; do
+                if [ -x "$c" ] && "$c" -c 'import tomllib' >/dev/null 2>&1; then
+                  mkdir -p "$HOME/pybin" && ln -sf "$c" "$HOME/pybin/python3"
+                  export PATH="$HOME/pybin:$PATH"; echo "fallback python3: $c"; break
+                fi
+              done
+            fi
+            python3 --version
             export UNIXNU_UNIQUE_CHIP_ID=00000001
             export UNIXNU_LAB_PASSWORD=password
             export UNIXNU_DATA_GIB=160
