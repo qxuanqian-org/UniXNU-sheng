@@ -10,7 +10,6 @@ jobs:
       xcode: "26.6.0"
     resource_class: m4pro.medium
     working_directory: ~/UniXNU-sheng
-    no_output_timeout: 60m
     environment:
       HOMEBREW_NO_AUTO_UPDATE: "1"
 
@@ -83,7 +82,6 @@ jobs:
 
       - run:
           name: package
-          no_output_timeout: 60m
           command: |
             export UNIXNU_UNIQUE_CHIP_ID=00000001
             export UNIXNU_LAB_PASSWORD=password
