@@ -10,8 +10,6 @@ jobs:
       xcode: "26.6.0"
     resource_class: m4pro.medium
     working_directory: ~/UniXNU-sheng
-    environment:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
 
     steps:
       - checkout
@@ -49,8 +47,8 @@ jobs:
       - run:
           name: tools
           command: |
-            brew trust blacktop/tap || true
-            brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup unifdef zstd openssl@3 glslang
+            brew update
+            brew install dtc llvm lld cmake mtools ninja bison pkgconf unifdef zstd openssl@3 glslang
             LLVM_PREFIX=$(brew --prefix llvm)
             LLD_PREFIX=$(brew --prefix lld)
             BISON_PREFIX=$(brew --prefix bison)
@@ -77,8 +75,13 @@ jobs:
               echo "export NATIVE_METAL_DIR=$(pwd)/NativeMetal"
               echo "export UNIXNU_NATIVEMETAL_DIR=$(pwd)/NativeMetal"
             } >> "$BASH_ENV"
-            rustup toolchain install stable --profile minimal --component rust-src
-            rustup default stable
+            # rustup via upstream installer (the brew rustup formula's post-install step breaks on this image)
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+            export PATH="$HOME/.cargo/bin:$PATH"
+            RUST_CHANNEL=$(python3 -c "import pathlib, tomllib; p=pathlib.Path('../NativeMetal/rust-toolchain.toml'); print(tomllib.loads(p.read_text()).get('toolchain', {}).get('channel', 'stable') if p.is_file() else 'stable')")
+            echo "rust channel: $RUST_CHANNEL"
+            rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
+            rustup default "$RUST_CHANNEL"
             export PATH="$IPS_DIR:$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH"
             ok=1
             for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
