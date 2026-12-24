@@ -68,3 +68,4 @@ task:
       - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img"
       - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho"
       - "ci/device/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/package.manifest.json"
+# trigger build
